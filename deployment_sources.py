@@ -8,6 +8,9 @@ name matching or an official NHL search response. Missing data remains missing.
 from __future__ import annotations
 import json, re, unicodedata, threading, time
 from html.parser import HTMLParser
+from contextlib import contextmanager
+from contextvars import ContextVar
+from concurrent.futures import Future
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import quote
@@ -15,8 +18,7 @@ import requests
 from nhl_true_blender_engine.secondary_sources import TEAM_SLUGS
 
 TIMEOUT = 12
-_HTTP_CACHE = {}
-_CACHE_TTL = 600
+_REQUESTS_THIS_REFRESH = ContextVar("deployment_requests_this_refresh", default=None)
 HEADERS = {'User-Agent': 'Mozilla/5.0 (compatible; NHLBlender/4.0; +https://www.nhl.com)', 'Accept':'application/json,text/html,*/*'}
 HI_BASE = 'https://hockeyinsights.ca/data/lineups'
 NHL_LINEUP_URL = 'https://www.nhl.com/news/nhl-lineup-projections-2026-27-season'
@@ -28,10 +30,42 @@ def norm_name(s):
     return re.sub(r'[^a-z0-9]+',' ',s).strip()
 
 
+@contextmanager
+def deployment_request_refresh():
+    """Coalesce identical source fetches within this one slate/stage refresh."""
+    token = _REQUESTS_THIS_REFRESH.set((threading.Lock(), {}))
+    try:
+        yield
+    finally:
+        _REQUESTS_THIS_REFRESH.reset(token)
+
+
 def get(url):
-    r = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
-    r.raise_for_status()
-    return r
+    refresh = _REQUESTS_THIS_REFRESH.get()
+    if refresh is None:
+        r = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
+        r.raise_for_status()
+        return r
+    lock, pending = refresh
+    with lock:
+        future = pending.get(url)
+        first = future is None
+        if first:
+            future = pending[url] = Future()
+    if first:
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=TIMEOUT)
+            r.raise_for_status()
+        except BaseException as exc:
+            # Current waiters see the same source failure. A later source
+            # call may retry a transient failure instead of caching it.
+            future.set_exception(exc)
+            with lock:
+                if pending.get(url) is future:
+                    pending.pop(url)
+        else:
+            future.set_result(r)
+    return future.result()
 
 
 def _strings(obj):

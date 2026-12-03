@@ -38,6 +38,44 @@ from nhl_true_blender_engine.engine import execute, MASTER, OVERLAY
 from nhl_true_blender_engine.storage import open_db
 from nhl_true_blender_engine.source_recovery import recovery_snapshot, pregame_only_snapshot
 
+async def observe_collector(name, collect):
+    """Report source progress separately; no source exception becomes a pass."""
+    from time import monotonic
+    started=monotonic()
+    print(f"BLENDER source start: {name}", flush=True)
+    try:
+        report=await collect
+    except Exception as exc:
+        report={'status':'SOURCE_EXCEPTION', 'errorType':type(exc).__name__,
+                'error':str(exc)}
+    elapsed=round(monotonic()-started, 3)
+    print(f"BLENDER source finish: {name}; seconds={elapsed}; "
+          f"status={report.get('status', 'reviewed')}", flush=True)
+    return {**report, 'elapsedSeconds':elapsed}
+
+
+async def collect_live_deployment_sources(con, snapshot, date, stage, client):
+    """Fetch independent sources concurrently; SQLite processing stays on this event loop.
+
+    The snapshot already has official roster IDs and historical match context.
+    None of these collectors depends on another group's output. Only after all
+    reports settle does the single authoritative attachment resolve disagreements.
+    """
+    from nhl_true_blender_engine.nhl_projected_goalies import collect_nhl_projected_goalies
+    pending={
+        'secondary':collect_secondary(con,snapshot,date,stage),
+        'parsedLineups':fetch_and_ingest_lineups(con,snapshot,date,stage),
+        'additionalStructuredDeployment':fetch_and_ingest_additional_deployment(con,snapshot,date,stage),
+        'datedEdgehallaProjection':collect_edgehalla_deployment(con,snapshot,date,stage),
+        'officialNhlProjectedGoalies':collect_nhl_projected_goalies(con,snapshot,date,stage),
+        'datedGoalieProjections':collect_dated_goalie_projections(con,snapshot,date,stage),
+        'datedIndependentStartingGoalies':collect_dfo_goalies(con,snapshot,date,stage),
+        'officialPregameDressed':collect_official_dressed(client,con,snapshot,date,stage),
+    }
+    results=await asyncio.gather(*(observe_collector(name, task) for name,task in pending.items()))
+    return dict(zip(pending,results))
+
+
 async def run(date, stage, state_dir="state", output_dir="runs"):
     state = Path(state_dir)
     output = Path(output_dir)
@@ -66,31 +104,20 @@ async def run(date, stage, state_dir="state", output_dir="runs"):
             if os.environ.get('ENABLE_GOAL_SPRITES') == '1':
                 goal_tracking = await collect_goal_sprites(client, pregame_snapshot, date, max_goals=12)
         print("BLENDER collecting secondary sources, lineups, deployment and projected starters", flush=True)
-        source_research = await collect_secondary(con, pregame_snapshot, date, stage)
-        source_research['parsedLineups']=await fetch_and_ingest_lineups(
-            con,pregame_snapshot,date,stage)
-        source_research['additionalStructuredDeployment']=await fetch_and_ingest_additional_deployment(
-            con,pregame_snapshot,date,stage)
-        source_research['datedEdgehallaProjection']=await collect_edgehalla_deployment(
-            con,pregame_snapshot,date,stage)
-        # Independent dated NHL.com projected goalie listings are researched
-        # rather than treating ambiguous generic EXPECTED branches as final.
-        # These do not claim team confirmation or overwrite confirmed goalies.
-        from nhl_true_blender_engine.nhl_projected_goalies import collect_nhl_projected_goalies
-        source_research['officialNhlProjectedGoalies']=await collect_nhl_projected_goalies(
-            con,pregame_snapshot,date,stage)
-        # The primary third-party markdown sometimes still contains YESTERDAY's
-        # header at sunrise; do not stop G0 for all 11 current-day games.
-        # Collect dated, matchup-scoped projected goalie IDs from an additional
-        # public source. Preserve EXPECTED/PROJECTED vs CONFIRMED and require
-        # exact official NHL roster ID matching before using any branch.
-        source_research['datedGoalieProjections']=await collect_dated_goalie_projections(
-            con,pregame_snapshot,date,stage)
-        source_research['datedIndependentStartingGoalies']=await collect_dfo_goalies(
-            con,pregame_snapshot,date,stage)
         async with _Client() as client:
-            source_research['officialPregameDressed']=await collect_official_dressed(
-                client,con,pregame_snapshot,date,stage)
+            grouped=await collect_live_deployment_sources(
+                con, pregame_snapshot, date, stage, client)
+        failed=[(name, report) for name,report in grouped.items()
+                if report.get('status')=='SOURCE_EXCEPTION']
+        if failed:
+            # Preserve the previous hard-error behavior: an unexpected
+            # adapter error is not equivalent to a valid empty source.
+            raise RuntimeError('Unexpected live collectors failed: '+ '; '.join(
+                f"{name}: {report['errorType']}: {report['error']}"
+                for name,report in failed))
+        source_research=grouped.pop('secondary')
+        # Preserve the secondary collector's existing top-level contract.
+        source_research.update(grouped)
         csv_dir = os.environ.get('MONEYPUCK_CSV_DIR')
         if csv_dir and Path(csv_dir, 'skaters.csv').exists():
             source_research['moneypuck'] = import_moneypuck(
@@ -393,10 +420,13 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--date")
     p.add_argument("--mode", choices=["projected", "confirmed"], default="projected")
+    p.add_argument("--state-dir", default="state",
+                   help="Use isolated state when verifying; defaults to the authoritative state path.")
+    p.add_argument("--output-dir", default="runs")
     args = p.parse_args()
     date = args.date or datetime.now(ZoneInfo("America/New_York")).date().isoformat()
     datetime.strptime(date, "%Y-%m-%d")
-    asyncio.run(run(date, args.mode.upper()))
+    asyncio.run(run(date, args.mode.upper(), state_dir=args.state_dir, output_dir=args.output_dir))
 
 if __name__ == "__main__":
     main()
