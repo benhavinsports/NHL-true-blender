@@ -99,3 +99,43 @@ def test_g9_collector_ignores_attempts_and_emits_goal_witness(monkeypatch):
     row=proof['zoneConcessions']['Low Slot']
     assert credited_defense_route(row,'2026-12-03')
     assert len(row['creditedGoalEvents'])==1
+
+
+def test_credited_goal_evidence_traverses_original_g0_through_frozen_g18():
+    """An affirmative integrated contract, not a prediction or live replay."""
+    from datetime import timedelta
+    from nhl_true_blender_engine.storage import get_card
+
+    sample=fixture()
+    for game in sample['games']:
+        team=game['away']
+        # Officially scratched alternative in this deterministic fixture;
+        # never let a larger sample arbitrarily break a live same-lane tie.
+        rival=game['rosters'][team]['data']['players'][1]
+        rival['availability']='SCRATCHED'
+        rival['availabilitySource']=ev({'status':'SCRATCHED'})
+        defense=game['coverage'][team]['data']
+        defense['comparison']='RECENT_OPPONENT_CREDITED_GOAL_ORIGIN_RATE_PER_GAME_VS_OTHER_TEAM_MEDIAN'
+        defense['zoneConcessions']['slot']=concession()
+    conn=open_db(':memory:')
+    try:
+        before=datetime.now(timezone.utc)
+        result=execute(conn,sample,DATE,'CONFIRMED',now=before)
+        assert result['g0Directions']==6
+        assert result['eligibleSkaterRows']==6  # all candidates reviewed
+        assert result['gateExecutionOrder']==EXECUTION_ORDER
+        assert result['card'] is not None, result['errors']
+        legs=result['card']['current_legs']
+        assert {leg['playerId'] for leg in legs}=={'100','110','120'}
+        assert len({leg['gameId'] for leg in legs})==3
+        assert all(leg['path']=='PRIMARY' for leg in legs)
+        assert conn.execute("select count(*) from gates where gate='G18' and disposition='PASS'").fetchone()[0]==3
+        old=get_card(conn,DATE)
+        changed=deepcopy(sample)
+        changed['games'][0]['rosters']['A0']['data']['players'][0]['availability']='SCRATCHED'
+        execute(conn,changed,DATE,'CONFIRMED',now=before+timedelta(days=16))
+        frozen=get_card(conn,DATE)
+        assert frozen['revision']==old['revision']
+        assert frozen['current_legs']==old['current_legs']
+    finally:
+        conn.close()
