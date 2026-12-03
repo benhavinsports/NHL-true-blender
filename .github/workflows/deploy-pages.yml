@@ -1,10 +1,10 @@
-name: Publish static unrestricted dashboard
+name: Publish NHL Blender receipt dashboard
 on:
   push:
     branches: [main]
     paths:
       - 'site/**'
-      - 'unrestricted/cards/**'
+      - 'publication/**'
       - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 permissions:
@@ -12,25 +12,22 @@ permissions:
   pages: write
   id-token: write
 concurrency:
-  group: unrestricted-pages
+  group: nhl-blender-pages
   cancel-in-progress: true
 jobs:
   deploy:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - name: Copy saved unrestricted card only (no selection)
+      - name: Validate authoritative receipts and build the site
         run: |
-          mkdir -p site/data
-          if [ -d unrestricted/cards ]; then
-            latest=$(find unrestricted/cards -maxdepth 1 -name '????-??-??.json' | sort | tail -1)
-            if [ -n "$latest" ]; then cp "$latest" site/data/unrestricted-core.json; fi
-          fi
+          node --test publication/publication.test.cjs
+          node publication/build.cjs publication/receipts site/data/verified-publications.json
           node --check site/app.js
-          rm -f site/data/season-history.json
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

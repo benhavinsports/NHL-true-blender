@@ -254,10 +254,10 @@ function renderHeader(){
  const s=currentStatus(),saved=selectedEntry();
  const date=s.date||etToday();
  setText("hero-date",etDate(date+"T12:00:00Z"));
- setText("hero-phase",saved?s.phase+(s.today?" · today":" · archived"):
+ setText("hero-phase",saved?s.phase+(saved.receiptVerified&&s.today?" · today":" · archive"):
     s.today?"TODAY · AWAITING CARD":"LATEST SLATE · NO CORE");
- setText("hero-sync",state.latest?.publishedAt?"Published "+etTime(state.latest.publishedAt):
-    "Publication not available");
+ setText("hero-sync",saved?.publishedAt?(saved.receiptVerified?"Issued ":"Recorded ")+etTime(saved.publishedAt):
+    "No verified publication for this selection");
  const count=countSelected();
  setText("stat-legs",count?String(count):"—");
  setText("stat-phase",saved?s.phase:"AWAITING");
@@ -270,9 +270,13 @@ function renderHeader(){
       recent?.eligibleSkaterRows):"—");
  const notice=$("slate-notice");
  notice.replaceChildren();
- if(saved?.unrestricted){notice.appendChild(pill(saved.verified?"UNRESTRICTED · VERIFIED":"UNRESTRICTED · LOCK UNVERIFIED",saved.verified?"":"warning"));if(saved.provenance)notice.appendChild(el("p","",saved.provenance));if(saved.grade)notice.appendChild(el("p","",(saved.grade.status==="reported_not_independently_verified"?"Reported grade: ":"Grade: ")+saved.grade.hits+"/"+saved.grade.legs+" "+saved.grade.result));if(!s.today)notice.appendChild(el("p","","Archived slate · "+saved.date));}else if(!s.today&&saved){
+ if(saved?.unrestricted){
+   notice.appendChild(pill(saved.receiptVerified?"UNRESTRICTED · "+saved.stage:"LEGACY ARCHIVE · NOT LIVE",saved.receiptVerified?"":"warning"));
+   if(saved.provenance)notice.appendChild(el("p","",saved.provenance));
+   const proof=link(saved.sourceLink,"Open source receipt commit");if(proof)notice.appendChild(proof);
+   if(saved.grade)notice.appendChild(el("p","",(saved.grade.status==="reported_not_independently_verified"?"Reported grade: ":"Grade: ")+saved.grade.hits+"/"+saved.grade.legs+" "+saved.grade.result));
+ }else if(saved&&!saved.receiptVerified){
    notice.appendChild(pill("ARCHIVED · "+date,"warning"));
-   notice.appendChild(el("p","","This is a previously locked slate, not a new pick for today. Select a different date to inspect another card."));
  }else if(saved){
    const storedProof=s.current&&state.latest?.savedOriginalGateEvidenceVerified===true;
    const currentIncomplete=s.current&&state.latest?.currentRunFullyCertified!==true;
@@ -289,16 +293,17 @@ function renderHeader(){
 function renderPicker(){
  const select=$("slate-select");select.replaceChildren();
  const entries=state.archive;
+ const waiting=el("option","","Today · no verified live Core");waiting.value="";
+ if(!state.latest)select.appendChild(waiting);
  if(!entries.length){
-  const o=el("option","","No saved slates");o.value="";select.appendChild(o);
   select.disabled=true;return;
  }
  select.disabled=false;
  for(const entry of entries){
-   const label=entry.date;
+   const label=[entry.date,entry.unrestricted?"Unrestricted":"Original",entry.stage,entry.receiptVerified?(entry.revision?"Rev "+entry.revision:""):"Legacy archive"].filter(Boolean).join(" · ");
    const o=el("option","",label);o.value=entry.selectionKey;select.appendChild(o);
  }
- select.value=selectedEntry()?.selectionKey||entries[0].selectionKey;
+ select.value=selectedEntry()?.selectionKey||"";
 }
 function toggleCardFlip(key){
  if(!key)return;
@@ -377,7 +382,7 @@ function corePhoto(leg){
  return art;
 }
 function coreScoringStats(leg){
- if(leg.unrestricted)return "Saved unrestricted selection";
+ if(leg.unrestricted)return "Saved Unrestricted selection";
  const ownRelease=detailsData(leg)?.gateDetails?.find(x=>x.gate==="G4")
    ?.evidence?.ownRelease||{};
  const survivor=(state.latest?.gameSurvivorPool||[]).find(x=>
@@ -491,7 +496,7 @@ async function loadEvidence(date){
  renderAll();
 }
 function chooseDate(date){
- state.selectedDate=date;
+ state.selectedDate=date||null;
  const first=selectedEntry()?.current_legs?.[0];
  state.selectedLeg=first?String(first.gameId)+":"+String(first.playerId):null;
  state.gateFilter="all";state.flippedLeg=null;
@@ -499,7 +504,7 @@ function chooseDate(date){
  renderAll();
  loadEvidence(date);
  const url=new URL(window.location.href);
- url.searchParams.set("slate",date);
+ if(date)url.searchParams.set("slate",date);else url.searchParams.delete("slate");
  window.history.replaceState(null,"",url);
 }
 function publishedSignature(latest,archived){
@@ -551,39 +556,48 @@ function initWorkspaceNavigation(){
  window.addEventListener?.("hashchange",updateFromScroll);
  updateFromScroll();
 }
-function unrestrictedFeed(u,history=[]){
- const historical=Array.isArray(history)?history:[];
- const records=[...(u&&historical.some(h=>h.date===u.date)&&u.engine!=="unrestricted-v3"?[]:[u]),...historical].filter(x=>x?.date&&Array.isArray(x.core)&&String(x.engine||"").startsWith("unrestricted"));
- const archive=[];const seen=new Set();
- for(const r of records){
+function publishedFeed(live, currentLegacy, historical, today=etToday()){
+ const valid=BlenderPublication.validateBatch(live);
+ const accepted=valid.all.map(BlenderPublication.liveEntry);
+ const legacy=[], seen=new Set();
+ for(const r of [currentLegacy,...(Array.isArray(historical)?historical:[])]){
+  if(!r?.date || !Array.isArray(r.core) || !r.core.length || !String(r.engine||"").startsWith("unrestricted"))continue;
   const cardId=r.cardId||"unrestricted-"+r.date;
-  if(seen.has(r.date))continue;seen.add(r.date);
+  const key=JSON.stringify([r.date,r.stage,r.core.map(p=>[p.playerId??p.player_id??p.player,p.gameId??p.game_id??p.matchup])]);
+  if(seen.has(key))continue;seen.add(key);
   const legs=r.core.map(p=>({...p,playerId:p.playerId??p.player_id??p.player,gameId:p.gameId??p.game_id??null,matchup:p.matchup??null,path:"UNRESTRICTED",directRoute:p.directRoute??"Scoring route not included",unrestricted:true}));
-  archive.push({date:r.date,cardId,selectionKey:cardId,stage:r.stage||"UNRESTRICTED",current_legs:legs,verified:r.verified===true,unrestricted:true,hasGateEvidence:false,grade:r.grade||null,revision:r.revision,provenance:r.provenance,recordType:r.recordType||"original",survivors:r.survivors||[],publishedAt:r.publishedAt,evaluated_players:r.evaluated_players});
+  legacy.push({date:r.date,cardId,selectionKey:"legacy-"+cardId+"-"+legacy.length,stage:r.stage||"ARCHIVED",current_legs:legs,receiptVerified:false,verified:false,unrestricted:true,hasGateEvidence:false,grade:r.grade||null,revision:r.revision,provenance:r.provenance,recordType:"legacy",survivors:r.survivors||[],publishedAt:r.publishedAt});
  }
- archive.sort((a,b)=>b.date.localeCompare(a.date)||Number(a.recordType==="retest")-Number(b.recordType==="retest"));
- const e=archive[0];if(!e)return {latest:null,archive:[]};
- return {latest:{date:e.date,stage:e.stage,verified:e.verified,card:{cardId:e.cardId,current_legs:e.current_legs},publishedAt:e.publishedAt,selectionFunnel:{surveyedEligibleSkaters:e.evaluated_players},unrestricted:true,survivors:e.survivors},archive};
+ const archive=[...accepted,...legacy].sort((a,b)=>b.date.localeCompare(a.date)||
+  Number(b.receiptVerified)-Number(a.receiptVerified)||String(b.publishedAt||"").localeCompare(String(a.publishedAt||"")));
+ const candidates=archive.filter(x=>x.date===today&&x.receiptVerified);
+ const e=candidates.find(x=>x.stage==="CONFIRMED")||candidates[0];
+ if(!e)return {latest:null,archive};
+ return {latest:{date:e.date,stage:e.stage,verified:e.verified,card:{cardId:e.cardId,current_legs:e.current_legs},publishedAt:e.publishedAt,unrestricted:e.unrestricted},archive};
 }
-async function loadUnrestrictedFeed(){
- const u=await json("./data/unrestricted-core.json");
- const history=await json("./data/unrestricted-history.json");
- return unrestrictedFeed(u,history);
+async function loadPublishedFeed(){
+ const [live,currentLegacy,historical]=await Promise.all([
+  json("./data/verified-publications.json").catch(()=>[]),
+  json("./data/unrestricted-core.json").catch(()=>null),
+  json("./data/unrestricted-history.json").catch(()=>[])
+ ]);
+ try{return publishedFeed(live,currentLegacy,historical);}
+ catch(error){console.warn("Live receipt manifest rejected",error);return publishedFeed([],currentLegacy,historical);}
 }
 async function boot(){
  $("refresh").addEventListener("click",()=>window.location.reload());
  $("slate-select").addEventListener("change",e=>chooseDate(e.target.value));
  initWorkspaceNavigation();
  for(const id of ["flip-selected-card","flip-from-tray"]){const control=$(id);if(control)control.addEventListener("click",flipSelectedFromNavigation);}
- const feed=await loadUnrestrictedFeed();
+ const feed=await loadPublishedFeed();
  state.latest=feed.latest;state.archive=feed.archive;
  const request=new URL(window.location.href).searchParams.get("slate");
  state.selectedDate=state.archive.find(x=>x.selectionKey===request)?.selectionKey||
- state.archive.find(x=>x.date===request)?.selectionKey||state.archive[0]?.selectionKey||null;
+ state.archive.find(x=>x.date===request)?.selectionKey||state.latest?.card?.cardId||null;
  if(!state.selectedDate){
    renderAll();
    $("core-cards").replaceChildren(el("div","empty-state",
-      "No verified published slate yet. The automated engine produces the first card."));
+      "No verified live Core today. Use the slate menu to inspect archived cards."));
    return;
  }
  const first=selectedEntry()?.current_legs?.[0];
@@ -608,9 +622,8 @@ boot().catch(e=>{
 let latestPublishedSignature=null;
 async function pollPublishedResults(){
  if(document.hidden)return;
- const feed=await loadUnrestrictedFeed();
+ const feed=await loadPublishedFeed();
  const next=feed.latest, archived=feed.archive;
- if(!next)return;
  const fingerprint=publishedSignature(next,archived);
  if(fingerprint===latestPublishedSignature)return;
  latestPublishedSignature=fingerprint;
@@ -618,9 +631,9 @@ async function pollPublishedResults(){
  state.latest=next;state.archive=archived;
  // Automatically show the newly issued current Core when it first arrives.
  // Do not replace a deliberate archived selection after today was already issued.
- const newlyIssuedToday=next.date===etToday() && next.card?.cardId!==previous?.card?.cardId;
- if(newlyIssuedToday || !archived.some(x=>x.selectionKey===state.selectedDate)){
-   state.selectedDate=archived[0]?.selectionKey||null;
+ const newlyIssuedToday=next?.date===etToday() && next.card?.cardId!==previous?.card?.cardId;
+ if((newlyIssuedToday&&!state.selectedDate) || !archived.some(x=>x.selectionKey===state.selectedDate)){
+   state.selectedDate=next?.card?.cardId||null;
    const first=selectedEntry()?.current_legs?.[0];
    state.selectedLeg=first?String(first.gameId)+":"+String(first.playerId):null;
    state.flippedLeg=null;state.gateFilter="all";
