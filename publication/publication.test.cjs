@@ -29,6 +29,8 @@ test("rejects legacy prefix, mismatched player/order/team, unconfirmed, missing 
     r=>{r.stage="CONFIRMED";r.result.stage="confirmed";},
     r=>{r.selection[0].player="Different";},
     r=>{r.source_commit="not-a-sha";},
+    r=>{r.result.run_id="native-id";},
+    r=>{r.result.engine="unrestricted-v3";},
   ]) {
     const r=fixture();mutate(r);
     assert.throws(()=>validateBatch([r],now));
@@ -92,5 +94,14 @@ test("actual site read path archives the legacy card without promoting it",()=>{
   const both=browser.publishedFeed([projected,confirmed],old,[],"2026-12-03");
   assert.equal(both.latest.card.cardId,"u-confirmed");
   assert.equal(both.archive.length,3);
+  const original=fixture("original");
+  original.engine="original-g0-g18";original.source_repository="benhavinsports/NHL-true-blender";
+  original.result.gate_trace=Array.from({length:11},(_,i)=>"G"+i).concat("G10.5",Array.from({length:8},(_,i)=>"G"+(i+11))).map(gate=>({gate}));
+  original.result.overlay_complete=true;
+  original.result.core.forEach((leg,i)=>{leg.path=["PRIMARY","TRANSFER","WHO"][i];});
+  original.selection=structuredClone(original.result.core);
+  const sameDate=browser.publishedFeed([projected,confirmed,original],old,[],"2026-12-03");
+  assert.equal(sameDate.archive.length,4);
+  assert.deepEqual(Array.from(sameDate.archive.filter(x=>x.receiptVerified).map(x=>x.cardId)).sort(),["original","u-confirmed","u-projected"]);
   assert.equal(both.archive.find(x=>x.selectionKey===projected.run_id).current_legs[0].player,"Skater 0");
 });

@@ -273,11 +273,12 @@ function renderHeader(){
  if(saved?.unrestricted){
    notice.appendChild(pill(saved.receiptVerified?"UNRESTRICTED · "+saved.stage:"LEGACY ARCHIVE · NOT LIVE",saved.receiptVerified?"":"warning"));
    if(saved.provenance)notice.appendChild(el("p","",saved.provenance));
-   const proof=link(saved.sourceLink,"Open source receipt commit");if(proof)notice.appendChild(proof);
+   const proof=link(saved.receiptLink,"Open the saved run receipt");if(proof)notice.appendChild(proof);
    if(saved.grade)notice.appendChild(el("p","",(saved.grade.status==="reported_not_independently_verified"?"Reported grade: ":"Grade: ")+saved.grade.hits+"/"+saved.grade.legs+" "+saved.grade.result));
  }else if(saved&&!saved.receiptVerified){
    notice.appendChild(pill("ARCHIVED · "+date,"warning"));
  }else if(saved){
+   const proof=link(saved.receiptLink,"Open the saved run receipt");if(proof)notice.appendChild(proof);
    const storedProof=s.current&&state.latest?.savedOriginalGateEvidenceVerified===true;
    const currentIncomplete=s.current&&state.latest?.currentRunFullyCertified!==true;
    notice.appendChild(pill(storedProof&&currentIncomplete?
@@ -468,6 +469,7 @@ function coreCard(leg,i){
 function renderCards(){
  const holder=$("core-cards");holder.replaceChildren();
  const saved=selectedEntry();
+ setText("core-title",saved?.current_legs?.length?"The Core "+saved.current_legs.length:"No live Core");
  if(!saved?.current_legs?.length){
    holder.appendChild(el("div","empty-state",
      "No source-verified Core is available for this slate. The engine must publish the authoritative card first."));
@@ -593,7 +595,7 @@ async function boot(){
  state.latest=feed.latest;state.archive=feed.archive;
  const request=new URL(window.location.href).searchParams.get("slate");
  state.selectedDate=state.archive.find(x=>x.selectionKey===request)?.selectionKey||
- state.archive.find(x=>x.date===request)?.selectionKey||state.latest?.card?.cardId||null;
+ state.archive.find(x=>x.cardId===request||x.date===request)?.selectionKey||state.latest?.card?.cardId||null;
  if(!state.selectedDate){
    renderAll();
    $("core-cards").replaceChildren(el("div","empty-state",

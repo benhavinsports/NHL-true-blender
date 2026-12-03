@@ -35,7 +35,7 @@
     if (!date(slate_date) || !["PROJECTED","CONFIRMED"].includes(stage) ||
         result?.slate_date!==slate_date || String(result?.stage).toUpperCase()!==stage) return "slate/stage mismatch";
     if (result?.certified!==true || !sameGates(result.gate_trace,spec.gates)) return "uncertified or incomplete gate trace";
-    if (result.run_id!==undefined && result.run_id!==run_id) return "runner identity mismatch";
+    if ((result.run_id!==undefined && result.run_id!==run_id) || (result.engine!==undefined && result.engine!==engine)) return "runner identity mismatch";
     if (!Number.isFinite(start) || !Number.isFinite(issued) || start>issued || issued>now) return "invalid run or issuance time";
     if (!Array.isArray(result.core) || !Array.isArray(selection) ||
         result.core.length!==selection.length || selection.length<spec.min || selection.length>spec.max ||
@@ -130,7 +130,8 @@
     return {date:r.slate_date,cardId:r.run_id,selectionKey:r.run_id,stage:r.stage,current_legs:legs,
       receiptVerified:true,verified:true,unrestricted,recordType:"verified",engine:r.engine,
       hasGateEvidence:false,grade:null,revision:r.revision??0,survivors:[],publishedAt:r.issued_at,
-      provenance:"Source receipt "+r.run_id+" · "+r.source_commit.slice(0,8), sourceLink:"https://github.com/"+r.source_repository+"/commit/"+r.source_commit};
+      provenance:"Source receipt "+r.run_id+" · "+r.source_commit.slice(0,8), sourceLink:"https://github.com/"+r.source_repository+"/commit/"+r.source_commit,
+      receiptLink:"https://github.com/benhavinsports/NHL-true-blender/blob/main/publication/receipts/"+encodeURIComponent(r.run_id)+".json"};
   }
   const api={validate,validateBatch,liveEntry};
   if (typeof module==="object" && module.exports) module.exports=api;
