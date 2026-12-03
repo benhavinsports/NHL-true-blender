@@ -105,3 +105,23 @@ test("actual site read path archives the legacy card without promoting it",()=>{
   assert.deepEqual(Array.from(sameDate.archive.filter(x=>x.receiptVerified).map(x=>x.cardId)).sort(),["original","u-confirmed","u-projected"]);
   assert.equal(both.archive.find(x=>x.selectionKey===projected.run_id).current_legs[0].player,"Skater 0");
 });
+
+test("G9 collective selections, not the supported pool, are displayed in Core order",()=>{
+  const r=fixture();
+  const summary=r.result.gate_trace.G9.records[0];
+  summary.selected=structuredClone(summary.supported);
+  summary.supported.push(["10","999"]);
+  r.result.gate_trace.G9.records.push({better_supported:["10","100"],challenger:["10","999"]});
+  assert.equal(validateBatch([r],now).all.length,1);
+  for (const change of [
+    x=>x.result.gate_trace.G9.records[0].selected.reverse(),
+    x=>{x.result.gate_trace.G9.records[0].selected=null;},
+    x=>{x.result.gate_trace.G9.records[0].selected[0]=["10","999"];},
+    x=>{x.result.gate_trace.G10.records[0].player_ids.reverse();},
+    x=>x.result.gate_trace.G9.records.push({resolved:true,supported:[]}),
+  ]) {
+    const altered=structuredClone(r);
+    change(altered);
+    assert.throws(()=>validateBatch([altered],now),/G9\/G10/);
+  }
+});
