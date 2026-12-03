@@ -57,10 +57,15 @@
       knownPlayers.add(pid); knownNames.add(legKey(leg));
     }
     if (engine==="unrestricted-g0-g10") {
-      const g9=(result.gate_trace.G9?.records||[]).at(-1);
+      // A collective resolution may be followed by evidence/comparison rows.
+      const summaries=(result.gate_trace.G9?.records||[]).filter(r=>r && Object.hasOwn(r,"resolved"));
+      const g9=summaries.length===1?summaries[0]:null;
+      const selected=g9&&Object.hasOwn(g9,"selected")?g9.selected:g9?.supported;
       const g10=(result.gate_trace.G10?.records||[]).at(-1);
       if (g9?.resolved!==true || g10?.assembled!==true ||
-          JSON.stringify(g9.supported)!==JSON.stringify(result.core.map(p=>[game(p),ident(p)])) ||
+          !Array.isArray(g9.supported) || !Array.isArray(selected) ||
+          selected.some(key=>!g9.supported.some(candidate=>equal(key,candidate))) ||
+          JSON.stringify(selected)!==JSON.stringify(result.core.map(p=>[game(p),ident(p)])) ||
           JSON.stringify(g10.player_ids)!==JSON.stringify(result.core.map(ident)))
         return "G9/G10 decision differs from the Core";
     }
