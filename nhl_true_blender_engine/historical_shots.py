@@ -36,7 +36,8 @@ def extract_events(raw, game_id, played_date):
         if (event.get("periodDescriptor") or {}).get("periodType") == "SO":
             continue
         details = event.get("details") or {}
-        shooter = details.get("shootingPlayerId") or details.get("scoringPlayerId")
+        credited = details.get("scoringPlayerId") if typ=="goal" else None
+        shooter = credited or details.get("shootingPlayerId")
         if not shooter:
             continue
         shots.append({
@@ -45,6 +46,9 @@ def extract_events(raw, game_id, played_date):
             "shooterId": str(shooter),
             "goalieId": str(details["goalieInNetId"]) if details.get("goalieInNetId") else None,
             "type": typ, "shotType": details.get("shotType"),
+            "creditedScorerId":str(credited) if credited else None,
+            "assistingPlayerIds":[str(details[key]) for key in
+                ("assist1PlayerId","assist2PlayerId") if details.get(key)],
             "period":(event.get("periodDescriptor") or {}).get("number"),
             "timeInPeriod":event.get("timeInPeriod"),
             "situationCode":event.get("situationCode"),
@@ -368,6 +372,7 @@ async def collect_history(client, con, snapshot, slate_date, stage,
             # This pre-slate official PBP pool is also suitable for a fair
             # independently observed goalie-to-goalie shot-origin comparison.
             "_goaliePeerPbpEvents":coverage_events,
+            "_goaliePeerPbpSourceVerifiedGames":pbp_verified_ids,
             "coveragePeerFetchFailures":len(pbp_errors),
             "teamScheduleSources":len(league_teams)-len(schedule_errors),
             "errors":errors,"goalieIdentityEvents":sum(e["goalieId"] is not None for e in target_events),

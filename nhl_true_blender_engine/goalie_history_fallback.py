@@ -60,7 +60,8 @@ def _zone(event):
 def summarize_goalie_origin_pbp(events):
     """Count only on-net official events with an exact goalieInNetId."""
     result=defaultdict(lambda:defaultdict(lambda:{
-        "shotsAgainst":0,"goalsAgainst":0,"gameIds":set(),"sourceUrls":set()}))
+        "shotsAgainst":0,"goalsAgainst":0,"gameIds":set(),"sourceUrls":set(),
+        "creditedConcessionEvents":[]}))
     event_keys=set()
     for e in events:
         if e.get("type") not in ON_NET or not e.get("goalieId"):
@@ -79,6 +80,15 @@ def summarize_goalie_origin_pbp(events):
         z["goalsAgainst"]+=int(e["type"]=="goal")
         z["gameIds"].add(game_id)
         if e.get("sourceUrl"):z["sourceUrls"].add(e["sourceUrl"])
+        if (e["type"]=="goal" and e.get("creditedScorerId") and e.get("date")
+                and e.get("sourceUrl")==f"https://api-web.nhle.com/v1/gamecenter/{game_id}/play-by-play"):
+            z["creditedConcessionEvents"].append({
+                "date":e["date"], "gameId":game_id, "eventId":event_id,
+                "goalieId":gid,"scorerId":e["creditedScorerId"],
+                "assistPlayerIds":e.get("assistingPlayerIds") or [],
+                "shotType":e.get("shotType"), "situationCode":e.get("situationCode"),
+                "shootingOrigin":zone, "goalMouthTarget":None,
+                "sourceUrl":e["sourceUrl"]})
     return result
 
 
@@ -112,6 +122,8 @@ def derive_independent_pbp_goalie_profile(goalie_id,zone_counts,peer_counts=None
             "shotsAgainst":n,"goalsAgainst":goals,
             "saves":n-goals,"savePctg":(n-goals)/n,
             "area":zone,"sampleGameIds":sorted(z["gameIds"]),
+            "creditedConcessionEvents":sorted(z.get("creditedConcessionEvents", []),
+                key=lambda e:(e["date"],e["gameId"],e["eventId"])),
             "sourceUrls":sorted(z["sourceUrls"]),
             "peerGoalieIds":[pid for pid,pct in comparable],
             "peerGoaliesSampled":len(comparable),
@@ -220,7 +232,8 @@ def combine_official_pregame_goalie_peers(target_events, league_events, slate_da
 
 
 async def collect_goalie_pbp_fallback(client,con,snapshot,date,stage,max_games=16,
-                                      request_concurrency=5,league_peer_events=None):
+                                      request_concurrency=5,league_peer_events=None,
+                                      complete_league_game_ids=None):
     """Fetch exact starter identities and source-linked past NHL goalie games.
 
     Only goalies without a FULLY sourced independent measured profile require
@@ -331,8 +344,18 @@ async def collect_goalie_pbp_fallback(client,con,snapshot,date,stage,max_games=1
                 return gid,extract_events(raw,gid,played),None
             except Exception as exc:
                 return gid,[],type(exc).__name__+": "+str(exc)[:180]
-    outcomes=await asyncio.gather(*(get_game(gid,played) for gid,played in games.items()))
-    events=[]
+    # The broad official collector already fetched many of these exact
+    # immutable past games. Only a successful PBP fetch with an explicitly
+    # verified game ID may be reused; missing/failed games are still fetched.
+    verified={str(gid) for gid in complete_league_game_ids or ()}
+    reused={gid:[] for gid in games if gid in verified}
+    for e in league_peer_events or ():
+        gid=str(e.get("gameId") or "")
+        if gid in reused and e.get("date")==games[gid]:
+            reused[gid].append(e)
+    outcomes=await asyncio.gather(*(get_game(gid,played) for gid,played in games.items()
+                                   if gid not in reused))
+    events=[e for game_events in reused.values() for e in game_events]
     for gid,shots,error in outcomes:
         if error:
             source_failures.append({"gameId":gid,"endpoint":"play-by-play","reason":error})
@@ -440,6 +463,7 @@ async def collect_goalie_pbp_fallback(client,con,snapshot,date,stage,max_games=1
         "sourceType":SOURCE,
         "goaliesNeedingPbpResearch":len(active),
         "independentlyIdentifiedSlateGoaliePeers":len(eligible_peers),
+        "reusedPreviouslyVerifiedOfficialPbpGames":len(reused),
         "distinctPreSlateNhlGamesCompared":len(games)+extra_peer_games,
         "addedIndependentLeaguePeerGames":extra_peer_games,
         "distinctPeerGoaliesWithOnNetEvents":len(stats),

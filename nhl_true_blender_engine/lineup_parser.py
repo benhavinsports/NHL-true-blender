@@ -271,7 +271,7 @@ async def fetch_and_ingest_additional_deployment(con,snapshot,date,stage):
     import asyncio
     import hashlib, json
     from datetime import datetime,timezone
-    from deployment_sources import fetch_deployment
+    from deployment_sources import deployment_request_refresh, fetch_deployment
     from .enrichment import ingest
     from .secondary_sources import TEAM_SLUGS
     teams=sorted({team for game in snapshot['games']
@@ -293,12 +293,13 @@ async def fetch_and_ingest_additional_deployment(con,snapshot,date,stage):
                                .get('data') or {}).get('players',[])
                      if isinstance(p.get('name'),str) and p['name']})
         for team in teams}
-    results=await asyncio.gather(*(asyncio.to_thread(
-        fetch_deployment,team,TEAM_SLUGS.get(team),mode='confirmed'
-        if stage=='CONFIRMED' else 'projected',slate_date=date,
-        opponent_slug=opponent_slug_by_team[team],
-        expected_player_names=roster_names_by_team[team]) for team in teams),
-        return_exceptions=True)
+    with deployment_request_refresh():
+        results=await asyncio.gather(*(asyncio.to_thread(
+            fetch_deployment,team,TEAM_SLUGS.get(team),mode='confirmed'
+            if stage=='CONFIRMED' else 'projected',slate_date=date,
+            opponent_slug=opponent_slug_by_team[team],
+            expected_player_names=roster_names_by_team[team]) for team in teams),
+            return_exceptions=True)
     observed=datetime.now(timezone.utc).isoformat(timespec='seconds')
     inserted=0; unmatched=[]; reports={}; skipped=[]
     for team,result in zip(teams,results):
