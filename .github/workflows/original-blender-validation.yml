@@ -1,0 +1,50 @@
+name: Original Blender isolated live validation
+
+on:
+  workflow_dispatch:
+    inputs:
+      slate_date:
+        description: 'Pregame NHL slate date in America/New_York (YYYY-MM-DD)'
+        type: string
+        required: true
+      stage:
+        description: 'Run one evidence stage without converting projected evidence to confirmed'
+        type: choice
+        options:
+          - projected
+          - confirmed
+        default: projected
+
+permissions:
+  contents: read
+
+jobs:
+  original-live-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      SLATE_DATE: ${{ inputs.slate_date }}
+      STAGE: ${{ inputs.stage }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install the actual runner's dependencies
+        run: python -m pip install -r nhl_true_blender_engine/requirements.txt
+      - name: Verify input and run the Original gate path in isolated state
+        run: |
+          python -c 'import os; from datetime import date; assert date.fromisoformat(os.environ["SLATE_DATE"]).isoformat() == os.environ["SLATE_DATE"]'
+          python run_true_blender.py --date "$SLATE_DATE" --mode "$STAGE" \
+            --state-dir "$RUNNER_TEMP/original-validator/state" \
+            --output-dir "$RUNNER_TEMP/original-validator/runs"
+      - name: Upload the isolated projected or confirmed run and evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: original-validation-${{ inputs.slate_date }}-${{ inputs.stage }}
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/original-validator/runs/
+            ${{ runner.temp }}/original-validator/state/site_runs/
+            ${{ runner.temp }}/original-validator/state/site_cards/

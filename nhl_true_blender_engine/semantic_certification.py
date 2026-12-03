@@ -28,6 +28,30 @@ def nonblocking_overlay_review(step, evidence, status):
     return (step=='Step13' or (step=='Step8' and
             e.get('actualShiftByShiftObserved') is False))
 
+def credited_defense_route(proof, slate_date):
+    """Validate the G9 credited event cohort, independently of shot counts."""
+    z=proof or {}
+    rows=z.get('creditedGoalEvents')
+    count=z.get('gameCount')
+    peer=z.get('peerMedianCreditedGoalsPerGame')
+    rate=z.get('creditedGoalsPerGame')
+    return bool(
+        z.get('creditedGoalConcessionsReviewed') is True and
+        isinstance(rows,list) and bool(rows) and isinstance(slate_date,str) and
+        all(isinstance(r,dict) and r.get('gameId') and r.get('eventId')
+            and r.get('shooterId') and r.get('goalieId')
+            and isinstance(r.get('date'),str) and r['date']<slate_date
+            and r.get('sourceUrl')==
+                f"https://api-web.nhle.com/v1/gamecenter/{r['gameId']}/play-by-play"
+            for r in rows)
+        and len({(r['gameId'],r['eventId']) for r in rows})==len(rows)
+        and type(count) is int and count>=6 and
+        type(z.get('peerTeamsCompared')) is int and z['peerTeamsCompared']>=6 and
+        type(rate) in (int,float) and rate==len(rows)/count and
+        type(peer) in (int,float) and rate>peer>=0 and
+        'CREDITED_GOALS_AGAINST_PEER' in (z.get('positiveConcessionBases') or []))
+
+
 def audit_gate(gate, evidence, source_ids, stage, *, preserve_historical_contract=False):
     """Return independent reasons the alleged PASS is not certified."""
     e=evidence if isinstance(evidence,dict) else {}
@@ -105,33 +129,43 @@ def audit_gate(gate, evidence, source_ids, stage, *, preserve_historical_contrac
              e.get('shooterZone') in (e.get('greenTarget') or []) and
              e.get('shooterZone') not in (e.get('redAvoid') or []),
              'G9_OPPONENT_DEFENSE_ROUTE_NOT_PROVED')
-        need(e.get('coverageSourceType')=='OFFICIAL_HISTORICAL_NHL_PLAY_BY_PLAY' and
-             e.get('coverageComparison')==
-             'RECENT_OPPONENT_SHOT_ATTEMPT_ORIGIN_RATE_PER_GAME_VS_OTHER_TEAM_MEDIAN',
-             'G9_LEGACY_OR_UNVERIFIED_COVERAGE_METHOD')
         z=e.get('zoneConcessionEvidence') or {}
-        # Independent real shot-attempt concession OR independently
-        # observed on-net concession can prove the SAME opponent-defense
-        # weakness. Neither a goalie weakness nor absence of shots passes G9.
-        scoped=(type(z.get('gameCount')) is int and z['gameCount']>=6 and
-                type(z.get('peerTeamsCompared')) is int and
-                z['peerTeamsCompared']>=6)
-        attempts=(type(z.get('attemptsAgainst')) is int and
-                  z['attemptsAgainst']>=16 and
-                  type(z.get('attemptsPerGame')) in (int,float) and
-                  type(z.get('peerMedianAttemptsPerGame')) in (int,float) and
-                  z['attemptsPerGame']>z['peerMedianAttemptsPerGame'] and
-                  'ATTEMPTS_AGAINST_PEER' in (z.get('positiveConcessionBases') or
-                                            ['ATTEMPTS_AGAINST_PEER']))
-        on_net=(type(z.get('onNetShotsAgainst')) is int and
-                z['onNetShotsAgainst']>=12 and
-                type(z.get('onNetShotsPerGame')) in (int,float) and
-                type(z.get('peerMedianOnNetShotsPerGame')) in (int,float) and
-                z['onNetShotsPerGame']>z['peerMedianOnNetShotsPerGame'] and
-                z.get('independentOnNetConcessionReview') is True and
-                'ON_NET_SHOTS_AGAINST_PEER' in (z.get('positiveConcessionBases') or []))
-        need(scoped and (attempts or on_net),
-             'G9_POSITIVE_PER_GAME_CONCESSION_PROOF_MISSING')
+        if preserve_historical_contract and 'creditedGoalConcessionsReviewed' not in z:
+            need(e.get('coverageSourceType')=='OFFICIAL_HISTORICAL_NHL_PLAY_BY_PLAY' and
+                 e.get('coverageComparison')==
+                 'RECENT_OPPONENT_SHOT_ATTEMPT_ORIGIN_RATE_PER_GAME_VS_OTHER_TEAM_MEDIAN',
+                 'G9_LEGACY_OR_UNVERIFIED_COVERAGE_METHOD')
+            z=e.get('zoneConcessionEvidence') or {}
+            # Independent real shot-attempt concession OR independently
+            # observed on-net concession can prove the SAME opponent-defense
+            # weakness. Neither a goalie weakness nor absence of shots passes G9.
+            scoped=(type(z.get('gameCount')) is int and z['gameCount']>=6 and
+                    type(z.get('peerTeamsCompared')) is int and
+                    z['peerTeamsCompared']>=6)
+            attempts=(type(z.get('attemptsAgainst')) is int and
+                      z['attemptsAgainst']>=16 and
+                      type(z.get('attemptsPerGame')) in (int,float) and
+                      type(z.get('peerMedianAttemptsPerGame')) in (int,float) and
+                      z['attemptsPerGame']>z['peerMedianAttemptsPerGame'] and
+                      'ATTEMPTS_AGAINST_PEER' in (z.get('positiveConcessionBases') or
+                                                ['ATTEMPTS_AGAINST_PEER']))
+            on_net=(type(z.get('onNetShotsAgainst')) is int and
+                    z['onNetShotsAgainst']>=12 and
+                    type(z.get('onNetShotsPerGame')) in (int,float) and
+                    type(z.get('peerMedianOnNetShotsPerGame')) in (int,float) and
+                    z['onNetShotsPerGame']>z['peerMedianOnNetShotsPerGame'] and
+                    z.get('independentOnNetConcessionReview') is True and
+                    'ON_NET_SHOTS_AGAINST_PEER' in (z.get('positiveConcessionBases') or []))
+            need(scoped and (attempts or on_net),
+                 'G9_POSITIVE_PER_GAME_CONCESSION_PROOF_MISSING')
+        else:
+            need(e.get('coverageSourceType')=='OFFICIAL_HISTORICAL_NHL_PLAY_BY_PLAY' and
+                 e.get('coverageComparison')==
+                 'RECENT_OPPONENT_CREDITED_GOAL_ORIGIN_RATE_PER_GAME_VS_OTHER_TEAM_MEDIAN',
+                 'G9_CREDITED_GOAL_CONCESSION_METHOD_MISSING')
+            need(credited_defense_route(z,e.get('slateDate')) and
+                 e.get('scorerCreditedGoalOrigin') is True,
+                 'G9_CREDITED_SCORER_AND_DEFENSE_ROUTE_NOT_PROVED')
         need(e.get('lowShotVolumeNotStrengthEvidence') is True,
              'G9_LOW_VOLUME_MUST_NOT_BE_CALLED_DEFENSIVE_STRENGTH')
     elif gate=='G10':

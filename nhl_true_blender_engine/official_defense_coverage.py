@@ -69,7 +69,7 @@ def summarize_concessions(events,game_meta):
     by_team=defaultdict(lambda:{
         "totalAttempts":0,"totalShots":0,"goalsAgainst":0,
         "bins":defaultdict(int),"onNetBins":defaultdict(int),
-        "goalBins":defaultdict(int),"gameIds":set(),"sourceUrls":set()})
+        "goalBins":defaultdict(int),"goalEventsByZone":defaultdict(list),"gameIds":set(),"sourceUrls":set()})
     seen=set()
     for e in events:
         if e.get("type") not in ("goal","shot-on-goal","missed-shot","blocked-shot"):
@@ -102,8 +102,13 @@ def summarize_concessions(events,game_meta):
             row["bins"][zone]+=1
             if e.get("type") in ("goal","shot-on-goal"):
                 row["onNetBins"][zone]+=1
-            if e.get("type")=="goal":
+            if e.get("type")=="goal" and e.get("goalieId") and e.get("date"):
+                # An empty-net goal does not establish a covered goalie route.
                 row["goalBins"][zone]+=1
+                row["goalEventsByZone"][zone].append({
+                    key:e.get(key) for key in (
+                        "gameId","eventId","date","goalieId","shooterId","shotType","sourceUrl")
+                })
         if e.get("sourceUrl"):
             row["sourceUrls"].add(e["sourceUrl"])
     return by_team
@@ -119,12 +124,10 @@ def make_coverage(con,snapshot,date,stage,events,game_meta,shift_receipts=None,
             pid=data.get(side+"TeamId")
             if abbrev and pid:
                 abbr_to_id[abbrev]=str(pid)
-    by_team=summarize_concessions(events,game_meta)
+    by_team=summarize_concessions([e for e in events if e.get("date") and e["date"]<date],game_meta)
     # Compare each target club with OTHER clubs only. A lower share/rate of
     # shots from an area is not proof that its defense is strong there.
-    minimum_peer_attempts=MIN_DEFENSE_SOURCE_SHOTS
     minimum_peer_games=6
-    minimum_zone_attempts=MIN_ZONE_SHOTS
     now=(historical_replay_observed_at or
          datetime.now(timezone.utc).isoformat(timespec="seconds"))
     count=0;fail=[]
@@ -132,25 +135,25 @@ def make_coverage(con,snapshot,date,stage,events,game_meta,shift_receipts=None,
         for attacker,defender in ((game["away"],game["home"]),(game["home"],game["away"])):
             pid=abbr_to_id.get(defender)
             row=by_team.get(pid) if pid else None
-            if (not row or row["totalAttempts"]<minimum_peer_attempts
-                    or len(row["gameIds"])<minimum_peer_games):
+            if not row or len(row["gameIds"])<minimum_peer_games:
                 fail.append({"gameId":str(game["id"]),"defender":defender,
-                            "reason":"Not enough independently sourced historical shot attempts across six games"})
+                            "reason":"Not enough independently sourced historical games for the existing peer scope"})
                 continue
             green={};red={};detail={}
             for z in ("Low Slot","High Slot","Point","L Circle","R Circle",
                       "L Point","R Point","Center Point"):
                 peers=[]
                 peer_on_net=[]
+                peer_goals=[]
                 for peer_id,peer in by_team.items():
                     if peer_id==pid:
                         continue
                     games=len(peer["gameIds"])
-                    if (peer["totalAttempts"]<minimum_peer_attempts
-                            or games<minimum_peer_games):
+                    if games<minimum_peer_games:
                         continue
                     peers.append(peer["bins"].get(z,0)/games)
                     peer_on_net.append(peer["onNetBins"].get(z,0)/games)
+                    peer_goals.append(peer["goalBins"].get(z,0)/games)
                 if len(peers)<6 or len(peer_on_net)!=len(peers):
                     continue
                 peer_median=median(peers)
@@ -160,7 +163,18 @@ def make_coverage(con,snapshot,date,stage,events,game_meta,shift_receipts=None,
                 per_game=attempts/games
                 on_net=row["onNetBins"].get(z,0)
                 goals=row["goalBins"].get(z,0)
+                goal_events=[e for e in row["goalEventsByZone"].get(z,())
+                             if e["date"]<date and e.get("sourceUrl")]
+                # Existing peer cohort is preserved; shot/attempt volume stays
+                # telemetry. A favorable lane requires an actual credited goal.
+                credited_rate=len(goal_events)/games
+                peer_goal_median=median(peer_goals)
+                goal_supported=bool(goal_events) and credited_rate>peer_goal_median
                 info={
+                    "creditedGoalEvents":goal_events,
+                    "creditedGoalsPerGame":credited_rate,
+                    "peerMedianCreditedGoalsPerGame":peer_goal_median,
+                    "creditedGoalConcessionsReviewed":True,
                     "attemptsAgainst":attempts,
                     "onNetShotsAgainst":on_net,
                     "goalsAgainst":goals,
@@ -176,24 +190,10 @@ def make_coverage(con,snapshot,date,stage,events,game_meta,shift_receipts=None,
                     "classification":BIN_SPEC,
                     "attemptTypes":["goal","shot-on-goal","missed-shot","blocked-shot"],
                 }
-                # G9 has TWO physical, separately measured positive ways an
-                # opponent actually permits shots in the skater's own origin:
-                # all attempted shots OR shots that reached the goalie.
-                # The old one-metric path discarded a real attack lane when
-                # blocked/missed attempts were merely lower than peers, even
-                # though independently recorded on-net concessions were HIGH.
-                # Neither path uses the opposing GOALIE's saves, market odds,
-                # player reputation, or a proxy red/strong-defense verdict.
-                attempt_supported=(attempts>=minimum_zone_attempts and
-                                   per_game>peer_median)
-                on_net_supported=(on_net>=MIN_ZONE_ON_NET_SHOTS and
-                                  on_net/games>peer_on_net_median)
                 info["positiveConcessionBases"]=(
-                    (["ATTEMPTS_AGAINST_PEER"] if attempt_supported else [])+
-                    (["ON_NET_SHOTS_AGAINST_PEER"] if on_net_supported else []))
-                info["independentOnNetConcessionReview"]=True
+                    ["CREDITED_GOALS_AGAINST_PEER"] if goal_supported else [])
                 detail[z]=info
-                if attempt_supported or on_net_supported:
+                if goal_supported:
                     green[z]=info
             urls=sorted(row["sourceUrls"])
             shift_team=(shift_receipts or {}).get("byDefendingTeamId",{}).get(pid,{})
@@ -203,8 +203,8 @@ def make_coverage(con,snapshot,date,stage,events,game_meta,shift_receipts=None,
                 "sourceType":"OFFICIAL_HISTORICAL_NHL_PLAY_BY_PLAY",
                 "greenWeakZones":list(green),"redStrongZones":list(red),
                 "zoneConcessions":detail,
-                "comparison":"RECENT_OPPONENT_SHOT_ATTEMPT_ORIGIN_RATE_PER_GAME_VS_OTHER_TEAM_MEDIAN",
-                "additionalPositiveEvidenceMethod":"RECENT_OPPONENT_ON_NET_SHOTS_PER_GAME_VS_OTHER_TEAM_MEDIAN",
+                "comparison":"RECENT_OPPONENT_CREDITED_GOAL_ORIGIN_RATE_PER_GAME_VS_OTHER_TEAM_MEDIAN",
+                "shotVolumesAreDiagnosticOnly":True,
                 "method":BIN_SPEC,
                 "derivedCirclePointAreas":True,
                 "derivedAreasNotExactNhlEdgeTrackingPolygons":True,
@@ -236,11 +236,8 @@ def make_coverage(con,snapshot,date,stage,events,game_meta,shift_receipts=None,
                 count+=1
     return {"coverageAttackSides":count,
             "targetSides":2*len(snapshot.get("games",[])),
-            "peerComparison":"OTHER_TEAM_MEDIAN_SHOT_ATTEMPTS_PER_GAME",
-            "minimumPeerAttempts":minimum_peer_attempts,
+            "peerComparison":"OTHER_TEAM_MEDIAN_CREDITED_GOALS_PER_GAME",
             "minimumPeerGames":minimum_peer_games,
-            "minimumZoneAttempts":minimum_zone_attempts,
-             "minimumZoneOnNetShots":MIN_ZONE_ON_NET_SHOTS,
             "failedSources":fail[:15],
             "sourceType":"OFFICIAL_HISTORICAL_NHL_PLAY_BY_PLAY",
             "zonesAreConservativeDerivedRinkAreas":True,

@@ -60,3 +60,22 @@ Projected scan → complete original evaluation → G18 save → confirmed evide
 ## Acceptance
 
 A release is not complete until a real upcoming-slate run proves full official-slate discovery, both G0 directions, the complete eligible pool, every original master gate and overlay operation at its correct logical point, real G10.5 and G16 comparisons, G17 contradiction review, genuine G18 construction, one saved authoritative card, matching Pages publication, projected/confirmed separation, pregame monitoring, puck-drop freeze, official grading, and preserved historical records. No test fixture, replay leakage, placeholder, green CI badge, or manually inserted player substitutes for that live proof.
+
+## Dec. 3 credited-goal correction (separate validation)
+
+G9 requires a credited personal finish from the selected rink origin and actual
+pregame goals conceded by the opponent defense, independently benchmarked
+against the existing club cohort. The recorded event IDs identify the scorer,
+defending goalie, game and observation source. Attempts and shots on net are
+diagnostic, never positive G9 proof. A rink origin still does not establish
+the puck's net-entry point. G10.5 no longer promotes one same-lane teammate for
+a higher shot rate, and G16 does not fall back to shot-volume comparisons.
+When the route is unresolved, keep the actual disagreement; no default winner.
+
+The manual isolated validation workflow invokes the existing
+`run_true_blender.py` G0–G18 path and publishes a GitHub Actions artifact only.
+It uses temporary state instead of archived cards, does not push, and is not
+the retired production scheduler. An artifact may contain no card. Do not
+represent the diagnostic run, synthetic fixtures or workflow success alone as
+certification. Operational teammate finishing-role and goal-mouth evidence
+must still be verified before setting a live release policy.

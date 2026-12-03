@@ -26,7 +26,7 @@ def _is_game_started(game,now):
 
 from .overlay_checks import independent_overlay, STEP_ORDER
 from .rival_scope import g17_resolved_without_eliminated_rivals
-from .semantic_certification import nonblocking_overlay_review
+from .semantic_certification import credited_defense_route, nonblocking_overlay_review
 from .route_continuation import observed_own_shot_appearances, observed_dated_recurrence
 from .shooter_mechanism import shooter_mechanism
 from .recent_origin import independently_dated_origin_route, independently_bounded_origin_route
@@ -563,11 +563,10 @@ def reconcile_logs(p):
 def _tonight_route_comparison(candidate_zone, rival_zone, goalie_zones, coverage):
     """Source-comparable G0 + G9 opponent vulnerability for two scoring lanes.
 
-    One opposing goalie is shared between the players; no skater's historical
-    GOALS can declare a winner. NHL EDGE league and source-consistent PBP
-    sampled-peer percentiles are *different populations*, not interchangeable.
-    The defender may be independently vulnerable in on-net shots OR attempts.
-    Compare identical methods only; otherwise preserve unresolved status.
+    Route separation requires opponent credited-goal concession differences,
+    not the skater's historical goal count or shot volume. NHL EDGE league and
+    source-consistent PBP sampled-peer baselines are not interchangeable.
+    Rink origins alone do not claim glove/blocker/five-hole placement.
     """
     if not isinstance(goalie_zones,dict) or not isinstance(coverage,dict):
         return None
@@ -595,45 +594,29 @@ def _tonight_route_comparison(candidate_zone, rival_zone, goalie_zones, coverage
             pct=sampled
         else:
             return None
-        supported=defense.get("positiveConcessionBases") or []
-        options={}
-        onnet=defense.get("onNetShotsPerGame")
-        peer_net=defense.get("peerMedianOnNetShotsPerGame")
-        if ("ON_NET_SHOTS_AGAINST_PEER" in supported and
-            defense.get("independentOnNetConcessionReview") is True and
-            type(onnet) in (int,float) and type(peer_net) in (int,float) and
-            onnet>peer_net>0):
-            options["G9_ON_NET_VS_PEERS"]=onnet/peer_net
-        attempts=defense.get("attemptsPerGame")
-        peer_attempts=defense.get("peerMedianAttemptsPerGame")
-        if ("ATTEMPTS_AGAINST_PEER" in supported and
-            type(attempts) in (int,float) and
-            type(peer_attempts) in (int,float) and
-            attempts>peer_attempts>0):
-            options["G9_ATTEMPTS_VS_PEERS"]=attempts/peer_attempts
-        if not options:
+        # Never promote a lane on on-net shots or raw attempts. Both
+        # defenders' lane observations and the goalie profile must carry
+        # actual credited concessions; a rink origin is still not net entry.
+        goals_rate=defense.get("creditedGoalsPerGame")
+        peer_rate=defense.get("peerMedianCreditedGoalsPerGame")
+        if not (goals>0 and defense.get("creditedGoalEvents") and
+                "CREDITED_GOALS_AGAINST_PEER" in (defense.get("positiveConcessionBases") or []) and
+                type(goals_rate) in (int,float) and type(peer_rate) in (int,float) and
+                goals_rate>peer_rate>=0):
             return None
         return {"savePercentile":pct, "goaliePeerMethod":method,
-                "defensiveMethods":options,"goalieSource":goalie.get("sourceUrl")}
+                "defensiveMethods":{"G9_CREDITED_GOALS_VS_PEERS":goals_rate-peer_rate},
+                "goalieSource":goalie.get("sourceUrl")}
     a,b=observed(candidate_zone),observed(rival_zone)
     if a is None or b is None or a["goaliePeerMethod"]!=b["goaliePeerMethod"]:
         return None
-    # On-net direct scoring opportunity is the first common comparable
-    # method. When not shared, attempts against peers is independently
-    # admissible under the original G9. No combined scoring weights.
-    common=set(a["defensiveMethods"]) & set(b["defensiveMethods"])
-    if "G9_ON_NET_VS_PEERS" in common:
-        method="G9_ON_NET_VS_PEERS"
-    elif "G9_ATTEMPTS_VS_PEERS" in common:
-        method="G9_ATTEMPTS_VS_PEERS"
-    else:
-        return None
+    method="G9_CREDITED_GOALS_VS_PEERS"
     a_exposure=a["defensiveMethods"][method]
     b_exposure=b["defensiveMethods"][method]
     a_better=(a["savePercentile"]<=b["savePercentile"] and
-              a_exposure>=b_exposure)
+              a_exposure>b_exposure)
     b_better=(b["savePercentile"]<=a["savePercentile"] and
-              b_exposure>=a_exposure)
+              b_exposure>a_exposure)
     result=("UNSEPARATED" if a_better==b_better else
             "CANDIDATE" if a_better else "RIVAL")
     return {"result":result,"candidate":a,"rival":b,
@@ -791,14 +774,9 @@ def challenger_proof(candidate, challengers, goalie_weak_zones, defense_weak_zon
                      opponent_coverage=None):
     """Compare *every* skater's owned same-origin finishing route, not fame/PP1.
 
-    NHL EDGE independently measures each skater's shots on goal and own goals
-    in each area. Requiring every competitor's separate prior-game goal log
-    would discard a real same-lane threat merely because that player hasn't
-    scored in the sampled last-eight games; the rival's observed season zone
-    data remains valid challenger evidence.
-
-    Old goals and release shots establish the skater's historical shooting
-    mechanism but cannot defeat a competing current recipient. G10.5 only
+    Retain any credible alternative route for review. A documented historical
+    route is not today's finishing ownership, and a higher shot rate cannot
+    defeat a competing current recipient. G10.5 only
     resolves distinct viable player lanes if tonight's goalie + defense
     exposure independently separates EVERY rival viable route. Same-lane
     teammates without direct matchup separation remain pending.
@@ -888,13 +866,9 @@ def challenger_proof(candidate, challengers, goalie_weak_zones, defense_weak_zon
         # the candidate defeats the rival only if EVERY route is less
         # exposed. Identical lanes or conflicting evidence remain unresolved.
         route_comparisons=[
-            (x,((_same_lane_tonight_shot_opportunity(
-                candidate,rival,base,x,goalie_weak_zones,defensive_areas)
-               or _same_lane_bounded_shot_opportunity(
-                candidate,rival,base,x,goalie_weak_zones,defensive_areas))
-                if x['zone']==base['zone'] else
-                _tonight_route_comparison(
-                    base['zone'],x['zone'],goalie_weak_zones,opponent_coverage)))
+            (x,(_tonight_route_comparison(
+                    base['zone'],x['zone'],goalie_weak_zones,opponent_coverage)
+                if x['zone']!=base['zone'] else None))
             for x in viable]
         rival_dominating=[
             (x,proof) for x,proof in route_comparisons
@@ -925,9 +899,7 @@ def challenger_proof(candidate, challengers, goalie_weak_zones, defense_weak_zon
         recent_tie_proof=(same_lane_proofs[0] if len(same_lane_proofs)==1 else
                           same_lane_proofs if same_lane_proofs else None)
         decision_basis=(
-            'TONIGHT_G0_G9_MATCHUP_PLUS_DATED_SAME_LANE_SHOT_RATE'
-            if (dominates or defeated_by) and same_lane_proofs else
-            'TONIGHT_OPPONENT_GOALIE_AND_DEFENSE_ALL_RIVAL_ROUTES'
+            'TONIGHT_OPPONENT_GOALIE_AND_DEFENSE_CREDITED_GOAL_ROUTES'
             if dominates or defeated_by else
             'UNRESOLVED_TONIGHT_RECIPIENT_MATCHUP_NO_HISTORICAL_FALLBACK')
         if not dominates:
@@ -962,11 +934,11 @@ def challenger_proof(candidate, challengers, goalie_weak_zones, defense_weak_zon
             'noSeasonTotalInvented':True,
             'comparisonPriority':[
                 'G0 goalie peer vulnerability in tonight opponent lane',
-                'G9 tonight opponent defensive on-net exposure',
+                'G9 tonight opponent defensive credited-goal concessions',
                 'Every viable rival scoring lane compared, not just historical best'],
             'noFameOddsOrPPShortcut':True,
             'sameLaneSeasonCumulativeCountsNotUsed':True,
-            'rule':'only source-qualified opponent matchup and dated same-lane shot-rate evidence decides; no season cumulative fallback',
+            'rule':'shot volume cannot separate same-lane goal recipients; unresolved without source-backed separation',
         })
     return all_defeated,rows
 
@@ -1064,10 +1036,8 @@ def adjudicate_scoring_path(player, teammates, release, goalie_profile, coverage
         if (rival_primary.get('ownedGoals',0)>0 and
             type(rival_direct.get('ownedGoals'))==int and
             type(base_direct.get('ownedGoals'))==int and
-            # G10.5 can use shot volume to separate competing shooters,
-            # but it cannot claim a direct PRIMARY goal recipient was
-            # displaced by a TRANSFER when their observed OWN goals tie.
-            # Historical on-net shot pressure is not credited goal ownership.
+            # A TRANSFER needs a documented credited recipient change;
+            # historical on-net shot pressure is not goal ownership.
             base_direct['ownedGoals']>rival_direct['ownedGoals']):
             approved_rivals.append({
                 'displacedDirectPrimaryPlayerId':rid,
@@ -1430,9 +1400,17 @@ def evaluate_skater(game, attack_team, player, teammates, goalie_profile, stage,
                   'neutralWhenAbsent':not receipt(market),'neverRankingShortcut':True})
     coverage=game.get('coverage',{}).get(attack_team)
     coverage_data=evidence_data(coverage)
-    match=bool(coverage_data and release and release['zone'] in coverage_data.get('greenWeakZones',[]))
+    scorer_credited_origin=bool(release and type(release.get('ownedGoals')) is int and
+                                  release['ownedGoals']>0)
     zone_concession=(coverage_data.get('zoneConcessions') or {}).get(
         release['zone']) if coverage_data and release else None
+    match=bool(coverage_data and release and scorer_credited_origin
+               and coverage_data.get('sourceType')=='OFFICIAL_HISTORICAL_NHL_PLAY_BY_PLAY'
+               and coverage_data.get('comparison')==
+                   'RECENT_OPPONENT_CREDITED_GOAL_ORIGIN_RATE_PER_GAME_VS_OTHER_TEAM_MEDIAN'
+               and release['zone'] in coverage_data.get('greenWeakZones',[])
+               and release['zone'] not in coverage_data.get('redStrongZones',[])
+               and credited_defense_route(zone_concession,game.get('date')))
     g9_sources=sorted(set(
         ([coverage['sourceUrl']] if receipt(coverage) else [])+
         [u for u in ((coverage_data or {}).get('sourceUrls') or [])
@@ -1444,6 +1422,8 @@ def evaluate_skater(game, attack_team, player, teammates, goalie_profile, stage,
                    'coverageSourceType':coverage_data.get('sourceType') if coverage_data else None,
                    'coverageComparison':coverage_data.get('comparison') if coverage_data else None,
                    'zoneConcessionEvidence':zone_concession,
+                   'scorerCreditedGoalOrigin':scorer_credited_origin,
+                   'slateDate':game.get('date'),
                    'lowShotVolumeNotStrengthEvidence':bool(
                        coverage_data and coverage_data.get(
                            'lowShotVolumeIsNotEvidenceOfDefensiveStrength') is True)},
@@ -1963,8 +1943,8 @@ def _route_vector(ev):
     NHL EDGE league percentiles are NOT equivalent to locally measured
     NHL PBP peer percentiles. PBP comparison requires the same independently
     sourced, fixed pregame population; the collector must retain its ID.
-    G9 can certify either on-net or shot-attempt concessions. Those methods
-    are also incomparable and never combined into an invented weighted score.
+    G9 contributes a separately sourced actual credited goal concession
+    comparison. Shot-volume evidence is not a fallback.
     """
     goalie=ev.get('opponentGoalieZone') or {}
     defense=ev.get('opponentDefenseZone') or {}
@@ -1990,31 +1970,15 @@ def _route_vector(ev):
         percentile=sample
     else:
         return None
-    methods=defense.get('positiveConcessionBases') or []
-    on_net=defense.get('onNetShotsPerGame')
-    on_net_peer=defense.get('peerMedianOnNetShotsPerGame')
-    attempts=defense.get('attemptsPerGame')
-    attempts_peer=defense.get('peerMedianAttemptsPerGame')
-    available={}
-    if ('ON_NET_SHOTS_AGAINST_PEER' in methods
-        and defense.get('independentOnNetConcessionReview') is True
-        and type(on_net) in (int,float) and type(on_net_peer) in (int,float)
-        and on_net>on_net_peer>0):
-        available['G9_INDEPENDENT_ON_NET_VS_PEERS']=on_net/on_net_peer
-    if ('ATTEMPTS_AGAINST_PEER' in methods
-        and type(attempts) in (int,float)
-        and type(attempts_peer) in (int,float)
-        and attempts>attempts_peer>0):
-        available['G9_OFFICIAL_ATTEMPTS_VS_PEERS']=attempts/attempts_peer
-    if not available:
+    goals_rate=defense.get('creditedGoalsPerGame')
+    peer_rate=defense.get('peerMedianCreditedGoalsPerGame')
+    if not (ggoals>0 and defense.get('creditedGoalEvents') and
+            'CREDITED_GOALS_AGAINST_PEER' in (defense.get('positiveConcessionBases') or []) and
+            type(goals_rate) in (int,float) and type(peer_rate) in (int,float) and
+            goals_rate>peer_rate>=0):
         return None
-    # Preserve a readable preferred source label, but retain BOTH certified
-    # methods so pairwise G16 comparisons can select a genuinely SHARED
-    # method rather than erasing shot-attempt evidence on dual-proof routes.
-    preferred=('G9_INDEPENDENT_ON_NET_VS_PEERS'
-               if 'G9_INDEPENDENT_ON_NET_VS_PEERS' in available else
-               'G9_OFFICIAL_ATTEMPTS_VS_PEERS')
-    return (goalie_method+'|'+preferred,1-percentile,available,
+    method='G9_CREDITED_GOALS_VS_PEERS'
+    return (goalie_method+'|'+method,1-percentile,{method:goals_rate-peer_rate},
             _STATUS_LEVEL.get(ev['goalieStatus'],0),
             _STATUS_LEVEL.get(ev['deploymentStatus'],0))
 
@@ -2028,27 +1992,25 @@ def _g16_shared_method(a,b):
     if goalie_a!=goalie_b or not isinstance(a[2],dict) or not isinstance(b[2],dict):
         return None
     common=set(a[2]) & set(b[2])
-    if 'G9_INDEPENDENT_ON_NET_VS_PEERS' in common:
-        return 'G9_INDEPENDENT_ON_NET_VS_PEERS'
-    if 'G9_OFFICIAL_ATTEMPTS_VS_PEERS' in common:
-        return 'G9_OFFICIAL_ATTEMPTS_VS_PEERS'
+    if 'G9_CREDITED_GOALS_VS_PEERS' in common:
+        return 'G9_CREDITED_GOALS_VS_PEERS'
     return None
 
 
 def _dominates(a,b):
     """Only source-comparable, source-positive goalie+defense dimensions.
 
-    If both have independently verified on-net evidence, compare on-net.
-    Otherwise compare shot attempts only when BOTH have valid attempts.
-    An unrelated historical-goal record cannot manufacture domination.
+    Require strict separation in the shared credited goal concession
+    method. Save rate or source status alone cannot rank a finalist.
     """
     method=_g16_shared_method(a,b)
     if method is None:
         return False
     va=(a[1],a[2][method],a[3],a[4])
     vb=(b[1],b[2][method],b[3],b[4])
-    return all(x>=y for x,y in zip(va,vb)) and any(
-        x>y for x,y in zip(va,vb))
+    # Confirmation and save rate can supply counterevidence; neither can
+    # choose a scorer when actual credited concession exposure is tied.
+    return va[1]>vb[1] and all(x>=y for x,y in zip(va,vb))
 
 
 def g16_cross_game_finalists(finalists, required):

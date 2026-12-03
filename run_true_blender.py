@@ -393,10 +393,13 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--date")
     p.add_argument("--mode", choices=["projected", "confirmed"], default="projected")
+    p.add_argument("--state-dir", default="state",
+                   help="Use isolated state when verifying; defaults to the authoritative state path.")
+    p.add_argument("--output-dir", default="runs")
     args = p.parse_args()
     date = args.date or datetime.now(ZoneInfo("America/New_York")).date().isoformat()
     datetime.strptime(date, "%Y-%m-%d")
-    asyncio.run(run(date, args.mode.upper()))
+    asyncio.run(run(date, args.mode.upper(), state_dir=args.state_dir, output_dir=args.output_dir))
 
 if __name__ == "__main__":
     main()
