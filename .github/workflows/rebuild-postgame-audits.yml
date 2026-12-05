@@ -1,8 +1,5 @@
 name: Rebuild original frozen postgame audits
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/rebuild-postgame-audits.yml']
   workflow_dispatch:
 permissions:
   contents: write

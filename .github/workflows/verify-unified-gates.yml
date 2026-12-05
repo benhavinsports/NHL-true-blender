@@ -1,9 +1,5 @@
 name: Verify unified NHL True Blender gates
 on:
-  pull_request:
-  push:
-    branches:
-      - repair/unified-g0-g18-20261117
   workflow_dispatch:
 permissions:
   contents: read

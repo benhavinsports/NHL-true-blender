@@ -1,7 +1,5 @@
 name: Verify bounded NHL PBP recipient separation
 on:
-  push:
-    branches: [repair/g105-conservative-pbp-lane-bounds-20261121]
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,11 +1,5 @@
 name: Publish NHL Blender receipt dashboard
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'site/**'
-      - 'publication/**'
-      - '.github/workflows/deploy-pages.yml'
   workflow_dispatch:
 permissions:
   contents: read
