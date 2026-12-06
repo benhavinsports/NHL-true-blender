@@ -1,14 +1,78 @@
 {
-  "date": "2026-12-05",
-  "stage": "PROJECTED",
-  "runUTC": "2026-12-06T03:54:24+00:00",
+  "date": "2026-12-06",
+  "stage": "CONFIRMED",
+  "runUTC": "2026-12-06T21:15:08+00:00",
   "cardState": "OFF_DAY",
-  "slateGames": 0,
-  "playerPoolCount": 0,
+  "slateGames": 12,
+  "playerPoolCount": 643,
   "scoringAlignmentCount": 17,
   "engineVersion": "nfl17-original-gate-sequence-v3",
   "authoritativeCore": [],
-  "gameSurvivors": [],
+  "gameSurvivors": [
+    {
+      "gameId": "2026_13_DET_ATL",
+      "game": "DET @ ATL",
+      "frozen": true
+    },
+    {
+      "gameId": "2026_13_JAX_CHI",
+      "game": "JAX @ CHI",
+      "frozen": true
+    },
+    {
+      "gameId": "2026_13_CIN_CLE",
+      "game": "CIN @ CLE",
+      "frozen": true
+    },
+    {
+      "gameId": "2026_13_GB_NO",
+      "game": "GB @ NO",
+      "frozen": true
+    },
+    {
+      "gameId": "2026_13_SF_NYG",
+      "game": "SF @ NYG",
+      "frozen": true
+    },
+    {
+      "gameId": "2026_13_LAC_TB",
+      "game": "LAC @ TB",
+      "frozen": true
+    },
+    {
+      "gameId": "2026_13_WAS_TEN",
+      "game": "WAS @ TEN",
+      "frozen": true
+    },
+    {
+      "gameId": "2026_13_PHI_ARI",
+      "game": "PHI @ ARI",
+      "frozen": true
+    },
+    {
+      "gameId": "2026_13_MIA_DEN",
+      "game": "MIA @ DEN",
+      "frozen": true
+    },
+    {
+      "gameId": "2026_13_CAR_MIN",
+      "game": "CAR @ MIN",
+      "survivor": null,
+      "playerPoolEvidenceCandidates": 55
+    },
+    {
+      "gameId": "2026_13_BUF_NE",
+      "game": "BUF @ NE",
+      "survivor": null,
+      "playerPoolEvidenceCandidates": 52
+    },
+    {
+      "gameId": "2026_13_HOU_PIT",
+      "game": "HOU @ PIT",
+      "survivor": null,
+      "playerPoolEvidenceCandidates": 62
+    }
+  ],
   "sourceErrors": [
     {
       "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard",
