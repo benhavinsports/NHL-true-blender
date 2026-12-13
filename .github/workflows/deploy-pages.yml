@@ -1,6 +1,11 @@
 name: Publish NHL Blender receipt dashboard
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'site/tuddys/data/**'
+      - '.github/workflows/deploy-pages.yml'
 permissions:
   contents: read
   pages: write
@@ -22,6 +27,12 @@ jobs:
           node --test publication/publication.test.cjs
           node publication/build.cjs publication/receipts site/data/verified-publications.json
           node --check site/app.js
+      - name: Build TUDDYS dashboard assets
+        run: |
+          test -f site/tuddys/index.html
+          test -f site/tuddys/data/latest.json
+          test -f site/tuddys/data/cards-archive.json
+          node --check site/tuddys/app.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
