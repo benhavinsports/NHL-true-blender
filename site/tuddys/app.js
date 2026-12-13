@@ -187,7 +187,7 @@ function renderPool(){
     head.appendChild(mk("span","pool-card-series",p?"CORE MEMBER":"NFL · GAME SURVIVOR"));turn.appendChild(head);
     const plate=mk("div","pool-card-player collector-pool-nameplate");
     plate.appendChild(mk("span","pool-team",p?.team||"TRUE BLENDER NFL"));
-    plate.appendChild(mk("strong","pool-player-name",g.survivor||"NO SURVIVOR SAVED"));
+    plate.appendChild(mk("strong","pool-player-name",(Array.isArray(g.survivors)&&g.survivors.length?g.survivors.join(" · "):(g.survivor||"NO SURVIVOR SAVED"))));
     const route=mk("div","pool-route");
     route.appendChild(mk("span","pool-path primary",p?"CORE MEMBER":"GAME SURVIVOR"));
     plate.appendChild(route);
