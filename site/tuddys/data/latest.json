@@ -1,15 +1,28 @@
 {
   "engine": "TUDDYS",
-  "date": "2026-12-18",
+  "date": "2026-12-19",
   "stage": "PROJECTED",
-  "runUTC": "2026-12-19T02:04:21+00:00",
+  "runUTC": "2026-12-19T17:36:15+00:00",
   "cardState": "OFF_DAY",
-  "slateGames": 0,
-  "playerPoolCount": 0,
+  "slateGames": 2,
+  "playerPoolCount": 428,
   "scoringAlignmentCount": 17,
   "engineVersion": "nfl17-original-gate-sequence-v3",
   "authoritativeCore": [],
-  "gameSurvivors": [],
+  "gameSurvivors": [
+    {
+      "gameId": "2026_15_SEA_PHI",
+      "game": "SEA @ PHI",
+      "survivor": "Saquon Barkley",
+      "playerPoolEvidenceCandidates": 60
+    },
+    {
+      "gameId": "2026_15_CHI_BUF",
+      "game": "CHI @ BUF",
+      "survivor": null,
+      "playerPoolEvidenceCandidates": 57
+    }
+  ],
   "sourceErrors": [
     {
       "source": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard",
