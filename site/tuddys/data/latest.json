@@ -1,317 +1,35 @@
 {
   "engine": "TUDDYS",
-  "date": "2026-12-24",
+  "date": "2026-12-25",
   "stage": "PROJECTED",
-  "runUTC": "2026-12-25T01:17:14+00:00",
-  "cardState": "PRESERVED_EXISTING_UNVERIFIED_REVISION",
-  "slateGames": 1,
-  "playerPoolCount": 0,
+  "runUTC": "2026-12-25T12:42:14+00:00",
+  "cardState": "PARTIAL_RESEARCH",
+  "slateGames": 3,
+  "playerPoolCount": 633,
   "scoringAlignmentCount": 17,
   "engineVersion": "nfl17-original-gate-sequence-v3",
-  "authoritativeCore": [
-    {
-      "playerId": "00-0040583",
-      "name": "Woody Marks",
-      "team": "HOU",
-      "opponent": "PHI",
-      "gameId": "2026_16_HOU_PHI",
-      "pathClass": "OWNED_MATCHED_FINISHER",
-      "matchedSituations": [
-        "RUSH_INSIDE_2",
-        "RUSH_FROM_6_TO_10",
-        "RUSH_FROM_11_TO_20",
-        "RECEIVE_FROM_3_TO_5",
-        "RECEIVE_FROM_11_TO_20",
-        "RUSH_GOAL_TO_GO",
-        "RECEIVE_GOAL_TO_GO",
-        "RECEIVE_OUTSIDE_REDZONE_SHORT",
-        "BACKFIELD_RECEIVE"
-      ],
-      "scoringSituations": {
-        "RUSH_INSIDE_2": {
-          "ownedActions": 2,
-          "ownedTouchdowns": 1,
-          "defenseActions": 19,
-          "defenseTouchdownsAllowed": 10,
-          "directAlignment": true
-        },
-        "RUSH_FROM_3_TO_5": {
-          "ownedActions": 3,
-          "ownedTouchdowns": 0,
-          "defenseActions": 12,
-          "defenseTouchdownsAllowed": 0,
-          "directAlignment": false
-        },
-        "RUSH_FROM_6_TO_10": {
-          "ownedActions": 7,
-          "ownedTouchdowns": 1,
-          "defenseActions": 19,
-          "defenseTouchdownsAllowed": 2,
-          "directAlignment": true
-        },
-        "RUSH_FROM_11_TO_20": {
-          "ownedActions": 15,
-          "ownedTouchdowns": 0,
-          "defenseActions": 47,
-          "defenseTouchdownsAllowed": 2,
-          "directAlignment": true
-        },
-        "RECEIVE_INSIDE_2": {
-          "ownedActions": 0,
-          "ownedTouchdowns": 0,
-          "defenseActions": 11,
-          "defenseTouchdownsAllowed": 2,
-          "directAlignment": false
-        },
-        "RECEIVE_FROM_3_TO_5": {
-          "ownedActions": 1,
-          "ownedTouchdowns": 0,
-          "defenseActions": 10,
-          "defenseTouchdownsAllowed": 3,
-          "directAlignment": true
-        },
-        "RECEIVE_FROM_6_TO_10": {
-          "ownedActions": 0,
-          "ownedTouchdowns": 0,
-          "defenseActions": 22,
-          "defenseTouchdownsAllowed": 4,
-          "directAlignment": false
-        },
-        "RECEIVE_FROM_11_TO_20": {
-          "ownedActions": 4,
-          "ownedTouchdowns": 0,
-          "defenseActions": 39,
-          "defenseTouchdownsAllowed": 6,
-          "directAlignment": true
-        },
-        "RUSH_GOAL_TO_GO": {
-          "ownedActions": 11,
-          "ownedTouchdowns": 2,
-          "defenseActions": 46,
-          "defenseTouchdownsAllowed": 12,
-          "directAlignment": true
-        },
-        "RECEIVE_GOAL_TO_GO": {
-          "ownedActions": 1,
-          "ownedTouchdowns": 0,
-          "defenseActions": 32,
-          "defenseTouchdownsAllowed": 7,
-          "directAlignment": true
-        },
-        "QB_SCRAMBLE_RUN": {
-          "ownedActions": 0,
-          "ownedTouchdowns": 0,
-          "defenseActions": 27,
-          "defenseTouchdownsAllowed": 2,
-          "directAlignment": false
-        },
-        "RUSH_OUTSIDE_REDZONE_SHORT": {
-          "ownedActions": 114,
-          "ownedTouchdowns": 0,
-          "defenseActions": 344,
-          "defenseTouchdownsAllowed": 0,
-          "directAlignment": false
-        },
-        "RUSH_OUTSIDE_REDZONE_EXPLOSIVE": {
-          "ownedActions": 0,
-          "ownedTouchdowns": 0,
-          "defenseActions": 4,
-          "defenseTouchdownsAllowed": 0,
-          "directAlignment": false
-        },
-        "RECEIVE_OUTSIDE_REDZONE_SHORT": {
-          "ownedActions": 37,
-          "ownedTouchdowns": 0,
-          "defenseActions": 324,
-          "defenseTouchdownsAllowed": 4,
-          "directAlignment": true
-        },
-        "RECEIVE_OUTSIDE_REDZONE_EXPLOSIVE": {
-          "ownedActions": 0,
-          "ownedTouchdowns": 0,
-          "defenseActions": 58,
-          "defenseTouchdownsAllowed": 5,
-          "directAlignment": false
-        },
-        "BACKFIELD_RECEIVE": {
-          "ownedActions": 25,
-          "ownedTouchdowns": 0,
-          "defenseActions": 73,
-          "defenseTouchdownsAllowed": 3,
-          "directAlignment": true
-        },
-        "RETURN_OR_RECOVERY": {
-          "ownedActions": 8,
-          "ownedTouchdowns": 0,
-          "defenseActions": 0,
-          "defenseTouchdownsAllowed": 0,
-          "directAlignment": false
-        }
-      },
-      "directTDs": 2,
-      "redZoneActions": 32,
-      "ownedActions": 191,
-      "routes": {
-        "RUSH": {
-          "actions": 141,
-          "touchdowns": 2,
-          "redZoneActions": 27,
-          "goalToGoActions": 11,
-          "appearanceDates": [
-            "2026-09-13",
-            "2026-09-20",
-            "2026-09-27",
-            "2026-10-04",
-            "2026-10-11",
-            "2026-10-18",
-            "2026-10-25",
-            "2026-11-08",
-            "2026-11-15",
-            "2026-11-29",
-            "2026-12-06",
-            "2026-12-13",
-            "2026-12-20"
-          ],
-          "actionCountsByDate": {
-            "2026-09-13": 9,
-            "2026-09-20": 8,
-            "2026-09-27": 5,
-            "2026-10-04": 6,
-            "2026-10-11": 15,
-            "2026-10-18": 15,
-            "2026-10-25": 19,
-            "2026-11-08": 18,
-            "2026-11-15": 12,
-            "2026-11-29": 7,
-            "2026-12-06": 10,
-            "2026-12-13": 13,
-            "2026-12-20": 4
-          },
-          "touchdownCountsByDate": {
-            "2026-09-13": 0,
-            "2026-09-20": 0,
-            "2026-09-27": 1,
-            "2026-10-04": 1,
-            "2026-10-11": 0,
-            "2026-10-18": 0,
-            "2026-10-25": 0,
-            "2026-11-08": 0,
-            "2026-11-15": 0,
-            "2026-11-29": 0,
-            "2026-12-06": 0,
-            "2026-12-13": 0,
-            "2026-12-20": 0
-          },
-          "creators": [],
-          "defense": {
-            "observedActions": 445,
-            "touchdownsAllowed": 14,
-            "redZoneActions": 97,
-            "redZoneTDsAllowed": 14,
-            "goalToGoActions": 46
-          }
-        },
-        "RECEIVE": {
-          "actions": 42,
-          "touchdowns": 0,
-          "redZoneActions": 5,
-          "goalToGoActions": 1,
-          "appearanceDates": [
-            "2026-09-13",
-            "2026-09-20",
-            "2026-09-27",
-            "2026-10-04",
-            "2026-10-11",
-            "2026-10-18",
-            "2026-10-25",
-            "2026-11-08",
-            "2026-11-15",
-            "2026-11-29",
-            "2026-12-06",
-            "2026-12-13",
-            "2026-12-20"
-          ],
-          "actionCountsByDate": {
-            "2026-09-13": 1,
-            "2026-09-20": 6,
-            "2026-09-27": 1,
-            "2026-10-04": 1,
-            "2026-10-11": 4,
-            "2026-10-18": 3,
-            "2026-10-25": 1,
-            "2026-11-08": 4,
-            "2026-11-15": 1,
-            "2026-11-29": 7,
-            "2026-12-06": 3,
-            "2026-12-13": 5,
-            "2026-12-20": 5
-          },
-          "touchdownCountsByDate": {
-            "2026-09-13": 0,
-            "2026-09-20": 0,
-            "2026-09-27": 0,
-            "2026-10-04": 0,
-            "2026-10-11": 0,
-            "2026-10-18": 0,
-            "2026-10-25": 0,
-            "2026-11-08": 0,
-            "2026-11-15": 0,
-            "2026-11-29": 0,
-            "2026-12-06": 0,
-            "2026-12-13": 0,
-            "2026-12-20": 0
-          },
-          "creators": [
-            "C.Stroud"
-          ],
-          "defense": {
-            "observedActions": 491,
-            "touchdownsAllowed": 24,
-            "redZoneActions": 82,
-            "redZoneTDsAllowed": 15,
-            "goalToGoActions": 32
-          }
-        },
-        "RETURN": {
-          "actions": 8,
-          "touchdowns": 0,
-          "redZoneActions": 0,
-          "goalToGoActions": 0,
-          "appearanceDates": [
-            "2026-09-13",
-            "2026-09-20",
-            "2026-09-27",
-            "2026-10-25"
-          ],
-          "actionCountsByDate": {
-            "2026-09-13": 3,
-            "2026-09-20": 2,
-            "2026-09-27": 2,
-            "2026-10-25": 1
-          },
-          "touchdownCountsByDate": {
-            "2026-09-13": 0,
-            "2026-09-20": 0,
-            "2026-09-27": 0,
-            "2026-10-25": 0
-          },
-          "creators": [],
-          "defense": {
-            "observedActions": 0,
-            "touchdownsAllowed": 0,
-            "redZoneActions": 0,
-            "redZoneTDsAllowed": 0,
-            "goalToGoActions": 0
-          }
-        }
-      }
-    }
-  ],
+  "authoritativeCore": [],
   "gameSurvivors": [
     {
-      "gameId": "2026_16_HOU_PHI",
-      "game": "HOU @ PHI",
-      "frozen": true
+      "gameId": "2026_16_GB_CHI",
+      "game": "GB @ CHI",
+      "survivor": null,
+      "playerPoolEvidenceCandidates": 48,
+      "frozen": false
+    },
+    {
+      "gameId": "2026_16_BUF_DEN",
+      "game": "BUF @ DEN",
+      "survivor": "Jonah Coleman",
+      "playerPoolEvidenceCandidates": 48,
+      "frozen": false
+    },
+    {
+      "gameId": "2026_16_LA_SEA",
+      "game": "LA @ SEA",
+      "survivor": null,
+      "playerPoolEvidenceCandidates": 48,
+      "frozen": false
     }
   ],
   "sourceErrors": [
